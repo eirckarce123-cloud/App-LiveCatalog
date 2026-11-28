@@ -1,0 +1,286 @@
+
+import Foundation
+
+struct APIService {
+
+    // MARK: - REGISTRO
+
+    static func registrar(
+        email: String,
+        password: String
+    ) async throws -> RegistroRespuesta {
+
+        let url = URL(
+            string: "https://evolucionistadev.com/api/auth/register"
+        )!
+
+        var solicitud = URLRequest(url: url)
+        solicitud.httpMethod = "POST"
+        solicitud.setValue(
+            "application/json",
+            forHTTPHeaderField: "Content-Type"
+        )
+
+        let datos: [String: String] = [
+            "email": email.trimmingCharacters(
+                in: .whitespacesAndNewlines
+            ).lowercased(),
+            "password": password
+        ]
+
+        solicitud.httpBody = try JSONSerialization.data(
+            withJSONObject: datos
+        )
+
+        let (respuestaDatos, respuesta) =
+            try await URLSession.shared.data(for: solicitud)
+
+        guard let http = respuesta as? HTTPURLResponse else {
+            throw URLError(.badServerResponse)
+        }
+
+        guard http.statusCode == 201 else {
+            let mensaje = String(
+                data: respuestaDatos,
+                encoding: .utf8
+            ) ?? "Error desconocido"
+
+            throw NSError(
+                domain: "APIService",
+                code: http.statusCode,
+                userInfo: [
+                    NSLocalizedDescriptionKey:
+                        "Error \(http.statusCode): \(mensaje)"
+                ]
+            )
+        }
+
+        return try JSONDecoder().decode(
+            RegistroRespuesta.self,
+            from: respuestaDatos
+        )
+    }
+
+    // MARK: - INICIAR SESIÓN
+
+    static func iniciarSesion(
+        email: String,
+        password: String
+    ) async throws -> LoginRespuesta {
+
+        let url = URL(
+            string: "https://evolucionistadev.com/api/auth/login"
+        )!
+
+        var solicitud = URLRequest(url: url)
+        solicitud.httpMethod = "POST"
+        solicitud.setValue(
+            "application/json",
+            forHTTPHeaderField: "Content-Type"
+        )
+
+        let datos: [String: String] = [
+            "email": email.trimmingCharacters(
+                in: .whitespacesAndNewlines
+            ).lowercased(),
+            "password": password
+        ]
+
+        solicitud.httpBody = try JSONSerialization.data(
+            withJSONObject: datos
+        )
+
+        let (respuestaDatos, respuesta) =
+            try await URLSession.shared.data(for: solicitud)
+
+        guard let http = respuesta as? HTTPURLResponse else {
+            throw URLError(.badServerResponse)
+        }
+
+        guard http.statusCode == 200 else {
+            let mensaje = String(
+                data: respuestaDatos,
+                encoding: .utf8
+            ) ?? "Error desconocido"
+
+            throw NSError(
+                domain: "APIService",
+                code: http.statusCode,
+                userInfo: [
+                    NSLocalizedDescriptionKey:
+                        "Error \(http.statusCode): \(mensaje)"
+                ]
+            )
+        }
+
+        return try JSONDecoder().decode(
+            LoginRespuesta.self,
+            from: respuestaDatos
+        )
+    }
+
+    // MARK: - SOLICITUDES CON TOKEN
+
+    static func crearSolicitud(
+        url: URL,
+        metodo: String,
+        token: String
+    ) -> URLRequest {
+
+        var solicitud = URLRequest(url: url)
+        solicitud.httpMethod = metodo
+        solicitud.setValue(
+            "application/json",
+            forHTTPHeaderField: "Content-Type"
+        )
+        solicitud.setValue(
+            "Bearer \(token)",
+            forHTTPHeaderField: "Authorization"
+        )
+
+        return solicitud
+    }
+
+    // MARK: - CREAR TIENDA
+
+    static func crearTienda(
+        payload: TiendaPayload,
+        token: String
+    ) async throws -> TiendaDTO {
+
+        let url = URL(
+            string: "https://evolucionistadev.com/api/data"
+        )!
+
+        var solicitud = crearSolicitud(
+            url: url,
+            metodo: "POST",
+            token: token
+        )
+
+        solicitud.httpBody = try JSONEncoder().encode(payload)
+
+        let (respuestaDatos, respuesta) =
+            try await URLSession.shared.data(for: solicitud)
+
+        guard let http = respuesta as? HTTPURLResponse else {
+            throw URLError(.badServerResponse)
+        }
+
+        guard http.statusCode == 201 else {
+            let mensaje = String(
+                data: respuestaDatos,
+                encoding: .utf8
+            ) ?? "Error desconocido"
+
+            throw NSError(
+                domain: "APIService",
+                code: http.statusCode,
+                userInfo: [
+                    NSLocalizedDescriptionKey:
+                        "Error \(http.statusCode): \(mensaje)"
+                ]
+            )
+        }
+
+        return try JSONDecoder().decode(
+            TiendaDTO.self,
+            from: respuestaDatos
+        )
+    }
+
+    // MARK: - OBTENER TIENDAS
+
+    static func obtenerTiendas(
+        token: String
+    ) async throws -> [TiendaDTO] {
+
+        let url = URL(
+            string: "https://evolucionistadev.com/api/data"
+        )!
+
+        let solicitud = crearSolicitud(
+            url: url,
+            metodo: "GET",
+            token: token
+        )
+
+        let (respuestaDatos, respuesta) =
+            try await URLSession.shared.data(for: solicitud)
+
+        guard let http = respuesta as? HTTPURLResponse else {
+            throw URLError(.badServerResponse)
+        }
+
+        guard http.statusCode == 200 else {
+            let mensaje = String(
+                data: respuestaDatos,
+                encoding: .utf8
+            ) ?? "Error desconocido"
+
+            throw NSError(
+                domain: "APIService",
+                code: http.statusCode,
+                userInfo: [
+                    NSLocalizedDescriptionKey:
+                        "Error \(http.statusCode): \(mensaje)"
+                ]
+            )
+        }
+
+        return try JSONDecoder().decode(
+            [TiendaDTO].self,
+            from: respuestaDatos
+        )
+    }
+
+    // MARK: - ACTUALIZAR TIENDA
+
+    static func actualizarTienda(
+        id: String,
+        payload: TiendaPayload,
+        token: String
+    ) async throws -> TiendaDTO {
+
+        let url = URL(
+            string: "https://evolucionistadev.com/api/data/\(id)"
+        )!
+
+        var solicitud = crearSolicitud(
+            url: url,
+            metodo: "PUT",
+            token: token
+        )
+
+        solicitud.httpBody = try JSONEncoder().encode(payload)
+
+        let (respuestaDatos, respuesta) =
+            try await URLSession.shared.data(for: solicitud)
+
+        guard let http = respuesta as? HTTPURLResponse else {
+            throw URLError(.badServerResponse)
+        }
+
+        guard http.statusCode == 200 else {
+            let mensaje = String(
+                data: respuestaDatos,
+                encoding: .utf8
+            ) ?? "Error desconocido"
+
+            throw NSError(
+                domain: "APIService",
+                code: http.statusCode,
+                userInfo: [
+                    NSLocalizedDescriptionKey:
+                        "Error \(http.statusCode): \(mensaje)"
+                ]
+            )
+        }
+
+        return try JSONDecoder().decode(
+            TiendaDTO.self,
+            from: respuestaDatos
+        )
+    }
+}
+
