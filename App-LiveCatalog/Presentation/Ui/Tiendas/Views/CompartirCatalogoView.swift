@@ -5,7 +5,7 @@
 //  Created by Alumno on 21/11/26.
 //
 
-
+import SwiftData
 import SwiftUI
 import CoreImage
 import CoreImage.CIFilterBuiltins
@@ -19,6 +19,11 @@ struct CompartirCatalogoView: View {
 
     @State private var enlaceCopiado = false
     @State private var mostrarVistaCliente = false
+    @Query private var todosLosProductos: [Producto]
+    @State private var pedirDatos = false
+    @State private var correo = ""
+    @State private var clave = ""
+    @State private var aviso = ""
 
     // Enlace público de esta tienda
     private var enlaceCatalogo: String {
@@ -88,6 +93,10 @@ struct CompartirCatalogoView: View {
                     tarjetaQR
 
                     botonesAccion
+                    Button("Publicar catálogo") { pedirDatos = true }
+                        .buttonStyle(.borderedProminent)
+
+                    Text(aviso).font(.caption)
                 }
                 .padding(20)
             }
@@ -96,6 +105,31 @@ struct CompartirCatalogoView: View {
         .toolbar(.hidden, for: .navigationBar)
         .sheet(isPresented: $mostrarVistaCliente) {
             VistaCatalogoClienteView(tienda: tienda)
+        }
+        .alert("Publicar catálogo", isPresented: $pedirDatos) {
+            TextField("Correo", text: $correo)
+                .textInputAutocapitalization(.never)
+            SecureField("Contraseña", text: $clave)
+            Button("Publicar") {
+                Task { @MainActor in
+                    aviso = "Publicando..."
+                    do {
+                        try await SupabaseService.publicar(
+                            tienda: tienda,
+                            productos: todosLosProductos.filter {
+                                $0.tienda?.idServidor == tienda.idServidor
+                            },
+                            email: correo,
+                            password: clave
+                        )
+                        aviso = "¡Catálogo publicado!"
+                    } catch {
+                        aviso = "Error: \(error.localizedDescription)"
+                    }
+                    clave = ""
+                }
+            }
+            Button("Cancelar", role: .cancel) { }
         }
     }
 
