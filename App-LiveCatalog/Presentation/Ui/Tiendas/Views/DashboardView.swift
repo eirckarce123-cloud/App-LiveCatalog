@@ -10,7 +10,7 @@ struct DashboardView: View {
     private var productos: [Producto]
 
     private var productosDeTienda: [Producto] {
-        productos.filter { $0.tienda === tienda }
+        productos.filter { $0.tienda?.idServidor == tienda.idServidor }
     }
 
     private var productosRecientes: [Producto] {
@@ -23,6 +23,7 @@ struct DashboardView: View {
     @State private var mostrarPersonalizar = false
     @State private var mostrarEditarInformacion = false
     @State private var mostrarCompartirCatalogo = false
+
 
     
     var body: some View {
@@ -372,6 +373,7 @@ struct QuickActionButton: View {
 
 struct ProductRowView: View {
     let producto: Producto
+  
 
     var body: some View {
         HStack(spacing: 12) {

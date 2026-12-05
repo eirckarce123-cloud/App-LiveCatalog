@@ -373,10 +373,14 @@ struct APIService {
             )
         }
 
-        return try JSONDecoder().decode(
-            [ProductoDTO].self,
+        let elementos = try JSONDecoder().decode(
+            [Opcional<ProductoDTO>].self,
             from: datos
         )
+
+        return elementos
+            .compactMap { $0.valor }
+            .filter { $0.payload.tipo == "producto" }
     }
 
     // ACTUALIZAR PRODUCTO
@@ -460,6 +464,50 @@ struct APIService {
                 ]
             )
         }
+    }
+    
+    // MARK: - CATEGORÍAS
+
+    static func crearCategoria(
+        payload: CategoriaPayload,
+        token: String
+    ) async throws -> CategoriaDTO {
+
+        let url = URL(string: "https://evolucionistadev.com/api/data")!
+
+        var solicitud = crearSolicitud(url: url, metodo: "POST", token: token)
+        solicitud.httpBody = try JSONEncoder().encode(payload)
+
+        let (datos, respuesta) = try await URLSession.shared.data(for: solicitud)
+
+        guard let http = respuesta as? HTTPURLResponse,
+              http.statusCode == 201 else {
+            throw URLError(.badServerResponse)
+        }
+
+        return try JSONDecoder().decode(CategoriaDTO.self, from: datos)
+    }
+
+    static func obtenerCategorias(token: String) async throws -> [CategoriaDTO] {
+
+        let url = URL(string: "https://evolucionistadev.com/api/data")!
+        let solicitud = crearSolicitud(url: url, metodo: "GET", token: token)
+
+        let (datos, respuesta) = try await URLSession.shared.data(for: solicitud)
+
+        guard let http = respuesta as? HTTPURLResponse,
+              http.statusCode == 200 else {
+            throw URLError(.badServerResponse)
+        }
+
+        let elementos = try JSONDecoder().decode(
+            [Opcional<CategoriaDTO>].self,
+            from: datos
+        )
+
+        return elementos
+            .compactMap { $0.valor }
+            .filter { $0.payload.tipo == "categoria" }
     }
 
 }

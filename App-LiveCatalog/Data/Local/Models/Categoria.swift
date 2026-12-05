@@ -6,6 +6,7 @@ import SwiftData
 class Categoria {
 
     var id: UUID
+    var idServidor: String?
     var nombre: String
     var tienda: Tienda?
 

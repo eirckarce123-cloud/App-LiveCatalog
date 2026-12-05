@@ -200,6 +200,12 @@ struct LoginSheetView: View {
 
                 // 6. Guardar los datos localmente
                 try modelContext.save()
+                
+                try await SincronizacionRepository.sincronizar(
+                    tienda: tienda,
+                    token: tokenUsuario,
+                    context: modelContext
+                )
 
                 // 7. Abrir Dashboard con la tienda recuperada
                 tiendaRecuperada = tienda

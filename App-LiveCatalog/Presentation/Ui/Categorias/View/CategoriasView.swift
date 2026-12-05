@@ -16,6 +16,8 @@ struct CategoriasView: View {
     @State private var nombreCategoria = ""
     @State private var mostrarAlerta = false
     @State private var mensajeAlerta = ""
+    @AppStorage("tokenUsuario") private var tokenUsuario = ""
+    @State private var guardando = false
 
     private var colorPrincipal: Color {
         Color(hex: tienda.colorPrincipalHex)
@@ -197,31 +199,48 @@ struct CategoriasView: View {
             return
         }
 
-        let nuevaCategoria = Categoria(nombre: nombre)
+        guard !guardando,
+              !tokenUsuario.isEmpty,
+              let tiendaId = tienda.idServidor else {
+            return
+        }
 
-        // Asociar la categoría con la tienda.
-        nuevaCategoria.tienda = tienda
+        guardando = true
 
-        // Insertar la categoría en SwiftData.
-        modelContext.insert(nuevaCategoria)
+        Task { @MainActor in
+            defer { guardando = false }
 
-        do {
-            try modelContext.save()
+            do {
+                // 1. Primero el servidor
+                let payload = CategoriaPayload(
+                    tipo: "categoria",
+                    tiendaId: tiendaId,
+                    nombre: nombre
+                )
 
-            print("CATEGORÍA GUARDADA: \(nombre)")
-            print("TIENDA: \(nuevaCategoria.tienda?.nombreTienda ?? "SIN TIENDA")")
-            print("ID TIENDA: \(tienda.idServidor ?? "SIN ID")")
-            print("TOTAL CATEGORÍAS DE LA TIENDA: \(tienda.categorias.count)")
+                let respuesta = try await APIService.crearCategoria(
+                    payload: payload,
+                    token: tokenUsuario
+                )
 
-            nombreCategoria = ""
-            mostrarNuevaCategoria = false
+                // 2. Después SwiftData, con el ID del servidor
+                let nuevaCategoria = Categoria(nombre: nombre)
+                nuevaCategoria.idServidor = respuesta.id
+                nuevaCategoria.tienda = tienda
 
-            mensajeAlerta = "La categoría se creó correctamente."
-            mostrarAlerta = true
+                modelContext.insert(nuevaCategoria)
+                try modelContext.save()
 
-        } catch {
-            mensajeAlerta = "No se pudo guardar la categoría: \(error.localizedDescription)"
-            mostrarAlerta = true
+                nombreCategoria = ""
+                mostrarNuevaCategoria = false
+                mensajeAlerta = "La categoría se creó correctamente."
+                mostrarAlerta = true
+
+            } catch {
+                mostrarNuevaCategoria = false
+                mensajeAlerta = "No se pudo guardar la categoría: \(error.localizedDescription)"
+                mostrarAlerta = true
+            }
         }
     }
 

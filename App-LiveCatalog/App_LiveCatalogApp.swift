@@ -25,6 +25,7 @@ struct AppInicioView: View {
     private var tokenUsuario = ""
 
     @State private var cargando = true
+    
     @State private var tiendaActual: Tienda?
     @State private var necesitaCrearTienda = false
 
@@ -149,6 +150,11 @@ struct AppInicioView: View {
 
             // Guardar la información recuperada.
             try modelContext.save()
+            try await SincronizacionRepository.sincronizar(
+                tienda: tienda,
+                token: tokenUsuario,
+                context: modelContext
+            )
 
             // Abrir Dashboard con la tienda recuperada.
             tiendaActual = tienda
