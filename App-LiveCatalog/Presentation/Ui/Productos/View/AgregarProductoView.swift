@@ -25,11 +25,13 @@ struct AgregarProductoView: View {
 
     @State private var mostrarAviso = false
     
+    
     @Environment(\.modelContext) private var modelContext
     @AppStorage("tokenUsuario") private var tokenUsuario = ""
     
     @State private var  guardando = false
     @State private var mensajeAviso = ""
+    @State private var productoGuardado = false
 
     private let colorPrincipal = Color(hex: "#5856D6")
    
@@ -83,7 +85,11 @@ struct AgregarProductoView: View {
         .background(.white)
         .navigationBarBackButtonHidden(true)
         .alert("Agregar producto", isPresented: $mostrarAviso) {
-            Button("Entendido", role: .cancel) { }
+            Button("Entendido", role: .cancel) {
+                if productoGuardado {
+                    dismiss()
+                }
+            }
         } message: {
             Text(mensajeAviso)
         }
@@ -311,7 +317,8 @@ struct AgregarProductoView: View {
 
                 modelContext.insert(nuevoProducto)
                 try modelContext.save()
-
+                
+                productoGuardado = true
                 mensajeAviso = "¡Producto guardado correctamente!"
                 mostrarAviso = true
 

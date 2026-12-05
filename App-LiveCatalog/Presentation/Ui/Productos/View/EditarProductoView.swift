@@ -12,27 +12,44 @@ import SwiftData
 struct EditarProductoView: View {
 
     let tienda: Tienda
+    let producto: Producto
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.modelContext) private var modelContext
+    @AppStorage("tokenUsuario") private var tokenUsuario = ""
 
     @Query(sort: \Categoria.nombre)
     private var todasLasCategorias: [Categoria]
 
     private var categoriasDeTienda: [Categoria] {
         todasLasCategorias.filter {
-            $0.tienda === tienda
+            $0.tienda?.idServidor == tienda.idServidor
         }
     }
 
-    // Datos precargados del producto
-    @State private var nombre = "Polo Oversize Negro"
-    @State private var precio = "40"
-    @State private var descripcion = "Polo de algodón premium, corte oversize, perfecto para el día a día."
-    @State private var categoriaSeleccionada = "Ropa"
-    @State private var stock = "24"
+    // Campos del formulario
+    @State private var nombre: String
+    @State private var precio: String
+    @State private var descripcion: String
+    @State private var categoriaSeleccionada: String
+    @State private var stock: String
 
     @State private var mostrarAviso = false
     @State private var mensajeAviso = ""
+    @State private var cambiosGuardados = false
+    @State private var confirmarEliminacion = false
+    @State private var procesando = false
+
+    // Precarga el formulario con el producto recibido
+    init(tienda: Tienda, producto: Producto) {
+        self.tienda = tienda
+        self.producto = producto
+        _nombre = State(initialValue: producto.nombre)
+        _precio = State(initialValue: String(producto.precio))
+        _descripcion = State(initialValue: producto.descripcion)
+        _categoriaSeleccionada = State(initialValue: producto.categoria?.nombre ?? "")
+        _stock = State(initialValue: String(producto.stock))
+    }
 
     private let colorPrincipal = Color(hex: "#5856D6")
 
@@ -84,9 +101,25 @@ struct EditarProductoView: View {
             botonGuardar
         }
         .background(.white)
+        
         .navigationBarBackButtonHidden(true)
+        .disabled(procesando)
+        .confirmationDialog(
+            "¿Eliminar este producto?",
+            isPresented: $confirmarEliminacion,
+            titleVisibility: .visible
+        ) {
+            Button("Eliminar", role: .destructive) {
+                Task { await eliminarProducto() }
+            }
+            Button("Cancelar", role: .cancel) { }
+        }
         .alert("Editar producto", isPresented: $mostrarAviso) {
-            Button("Entendido", role: .cancel) { }
+            Button("Entendido", role: .cancel) {
+                if cambiosGuardados {
+                    dismiss()
+                }
+            }
         } message: {
             Text(mensajeAviso)
         }
@@ -191,7 +224,9 @@ struct EditarProductoView: View {
             } label: {
                 HStack {
 
-                    Text(categoriaSeleccionada)
+                    Text(categoriaSeleccionada.isEmpty
+                         ? "Seleccionar categoría"
+                         : categoriaSeleccionada)
                         .foregroundStyle(.primary)
 
                     Spacer()
@@ -217,8 +252,7 @@ struct EditarProductoView: View {
 
     private var botonEliminar: some View {
         Button {
-            mensajeAviso = "La eliminación del producto se implementará más adelante."
-            mostrarAviso = true
+            confirmarEliminacion = true
         } label: {
 
             HStack(spacing: 9) {
@@ -245,12 +279,102 @@ struct EditarProductoView: View {
             title: "Guardar cambios",
             color: colorPrincipal
         ) {
-            mensajeAviso = "La edición del producto se implementará más adelante."
-            mostrarAviso = true
+            Task { await guardarCambios() }
         }
         .padding(.horizontal, 20)
         .padding(.vertical, 12)
         .background(.white)
+    }
+
+    // MARK: - Actualizar (servidor y luego SwiftData)
+
+    @MainActor
+    private func guardarCambios() async {
+        let nombreLimpio = nombre.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        guard !nombreLimpio.isEmpty,
+              let precioNumerico = Double(precio.replacingOccurrences(of: ",", with: ".")),
+              precioNumerico > 0,
+              let stockNumerico = Int(stock),
+              stockNumerico >= 0,
+              let categoria = categoriasDeTienda.first(where: { $0.nombre == categoriaSeleccionada })
+        else {
+            mostrar("Completa correctamente los campos y selecciona una categoría.")
+            return
+        }
+
+        guard !tokenUsuario.isEmpty,
+              let idProducto = producto.idServidor,
+              let tiendaId = tienda.idServidor else {
+            mostrar("No se encontró la sesión o el identificador.")
+            return
+        }
+
+        procesando = true
+        defer { procesando = false }
+
+        let payload = ProductoPayload(
+            tipo: "producto",
+            tiendaId: tiendaId,
+            nombre: nombreLimpio,
+            precio: precioNumerico,
+            stock: stockNumerico,
+            descripcion: descripcion,
+            categoria: categoria.nombre,
+            nombreImagen: producto.nombreImagen
+        )
+
+        do {
+            _ = try await APIService.actualizarProducto(
+                id: idProducto,
+                payload: payload,
+                token: tokenUsuario
+            )
+
+            producto.nombre = nombreLimpio
+            producto.precio = precioNumerico
+            producto.stock = stockNumerico
+            producto.descripcion = descripcion
+            producto.categoria = categoria
+            try modelContext.save()
+
+            cambiosGuardados = true
+            mostrar("¡Cambios guardados!")
+        } catch {
+            mostrar("No se pudo actualizar: \(error.localizedDescription)")
+        }
+    }
+
+    // MARK: - Eliminar (servidor y luego SwiftData)
+
+    @MainActor
+    private func eliminarProducto() async {
+        guard !tokenUsuario.isEmpty,
+              let idProducto = producto.idServidor else {
+            mostrar("No se encontró la sesión o el identificador.")
+            return
+        }
+
+        procesando = true
+        defer { procesando = false }
+
+        do {
+            try await APIService.eliminarProducto(
+                id: idProducto,
+                token: tokenUsuario
+            )
+
+            modelContext.delete(producto)
+            try modelContext.save()
+            dismiss()
+        } catch {
+            mostrar("No se pudo eliminar: \(error.localizedDescription)")
+        }
+    }
+
+    private func mostrar(_ mensaje: String) {
+        mensajeAviso = mensaje
+        mostrarAviso = true
     }
 }
 
@@ -264,8 +388,16 @@ struct EditarProductoView: View {
         whatsapp: "999888777"
     )
 
+    let producto = Producto(
+        nombre: "Polo Oversize",
+        precio: 40,
+        stock: 24,
+        nombreImagen: "",
+        tienda: tienda
+    )
+
     NavigationStack {
-        EditarProductoView(tienda: tienda)
+        EditarProductoView(tienda: tienda, producto: producto)
     }
     .modelContainer(
         for: [Tienda.self, Producto.self, Categoria.self],

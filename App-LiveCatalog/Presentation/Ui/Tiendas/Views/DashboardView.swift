@@ -401,14 +401,7 @@ struct ProductRowView: View {
 
             Spacer(minLength: 0)
 
-            Button {
-                print("Editar producto: \(producto.nombre)")
-            } label: {
-                Image(systemName: "square.and.pencil")
-                    .font(.system(size: 18))
-                    .foregroundStyle(.gray)
-            }
-            .buttonStyle(.plain)
+            
         }
         .padding(12)
         .background(.white)

@@ -228,10 +228,12 @@ struct APIService {
             )
         }
 
-        return try JSONDecoder().decode(
-            [TiendaDTO].self,
+        let elementos = try JSONDecoder().decode(
+            [Opcional<TiendaDTO>].self,
             from: respuestaDatos
         )
+
+        return elementos.compactMap { $0.valor }
     }
 
     // MARK: - ACTUALIZAR TIENDA
@@ -460,5 +462,14 @@ struct APIService {
         }
     }
 
+}
+
+// Si un elemento no coincide con el tipo, queda en nil
+struct Opcional<T: Decodable>: Decodable {
+    let valor: T?
+
+    init(from decoder: Decoder) throws {
+        valor = try? T(from: decoder)
+    }
 }
 

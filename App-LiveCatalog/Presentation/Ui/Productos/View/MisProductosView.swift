@@ -1,8 +1,9 @@
-
 import SwiftUI
 import SwiftData
 
 struct MisProductosView: View {
+    
+   
 
     let tienda: Tienda
 
@@ -19,10 +20,32 @@ struct MisProductosView: View {
         }
     }
 
+    @Query(sort: \Producto.nombre)
+    private var todosLosProductos: [Producto]
+
+    // Solo los productos de esta tienda
+    private var productosDeTienda: [Producto] {
+        todosLosProductos.filter {
+            $0.tienda?.idServidor == tienda.idServidor
+        }
+    }
+
+    // Además, según la categoría elegida
+    private var productosFiltrados: [Producto] {
+        if categoriaSeleccionada == "Todos" {
+            return productosDeTienda
+        }
+
+        return productosDeTienda.filter {
+            $0.categoria?.nombre == categoriaSeleccionada
+        }
+    }
+
     var onAdministrarCategorias: () -> Void = {}
     var onAgregarProducto: () -> Void = {}
 
     @State private var categoriaSeleccionada = "Todos"
+    @State private var productoAEditar: Producto?
 
     private var colorPrincipal: Color {
         Color(hex: tienda.colorPrincipalHex)
@@ -43,6 +66,9 @@ struct MisProductosView: View {
             botonAgregar
         }
         .background(.white)
+        .fullScreenCover(item: $productoAEditar) { producto in
+            EditarProductoView(tienda: tienda, producto: producto)
+        }
         .onAppear {
             diagnosticarCategorias()
         }
@@ -174,18 +200,72 @@ struct MisProductosView: View {
 
     // MARK: - Productos
 
+    @ViewBuilder
     private var productos: some View {
-        LazyVGrid(
-            columns: [
-                GridItem(.flexible()),
-                GridItem(.flexible())
-            ],
-            spacing: 16
-        ) {
-            ForEach(0..<4, id: \.self) { _ in
-                ProductoSkeletonView()
+        if productosFiltrados.isEmpty {
+            ContentUnavailableView(
+                "No hay productos",
+                systemImage: "shippingbox",
+                description: Text("Agrega un producto para verlo aquí.")
+            )
+        } else {
+            LazyVGrid(
+                columns: [
+                    GridItem(.flexible()),
+                    GridItem(.flexible())
+                ],
+                spacing: 16
+            ) {
+                ForEach(productosFiltrados) { producto in
+                    tarjetaProducto(producto)
+                }
             }
         }
+    }
+
+    // MARK: - Tarjeta de producto
+
+    private func tarjetaProducto(_ producto: Producto) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            // Espacio para la imagen (pendiente)
+            RoundedRectangle(cornerRadius: 6)
+                .fill(Color.gray.opacity(0.15))
+                .frame(height: 125)
+                .overlay {
+                    Image(systemName: "photo")
+                        .foregroundStyle(.secondary)
+                }
+
+            Text(producto.nombre)
+                .font(.subheadline)
+                .fontWeight(.semibold)
+                .lineLimit(1)
+
+            Text("S/ \(producto.precio, specifier: "%.2f")")
+                .font(.subheadline)
+                .foregroundStyle(colorPrincipal)
+
+            HStack {
+                Text("Stock: \(producto.stock)")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+
+                Spacer()
+
+                Button {
+                    productoAEditar = producto
+                } label: {
+                    Image(systemName: "square.and.pencil")
+                        .font(.system(size: 18))
+                        .foregroundStyle(.gray)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+        .padding(10)
+        .background(.white)
+        .clipShape(RoundedRectangle(cornerRadius: 12))
+        .shadow(color: .black.opacity(0.05), radius: 4, y: 2)
     }
 
     // MARK: - Botón agregar
@@ -198,35 +278,6 @@ struct MisProductosView: View {
             onAgregarProducto()
         }
         .padding(.vertical, 8)
-    }
-}
-
-// MARK: - Esqueleto de producto
-
-private struct ProductoSkeletonView: View {
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            RoundedRectangle(cornerRadius: 6)
-                .fill(Color.gray.opacity(0.15))
-                .frame(height: 125)
-
-            RoundedRectangle(cornerRadius: 5)
-                .fill(Color.gray.opacity(0.15))
-                .frame(width: 110, height: 12)
-
-            RoundedRectangle(cornerRadius: 5)
-                .fill(Color.gray.opacity(0.15))
-                .frame(width: 65, height: 12)
-        }
-        .padding(10)
-        .background(.white)
-        .clipShape(RoundedRectangle(cornerRadius: 12))
-        .shadow(
-            color: .black.opacity(0.05),
-            radius: 4,
-            y: 2
-        )
     }
 }
 
@@ -243,4 +294,3 @@ private struct ProductoSkeletonView: View {
             inMemory: true
         )
 }
-
