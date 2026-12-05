@@ -14,7 +14,7 @@ struct DashboardView: View {
     }
 
     private var productosRecientes: [Producto] {
-        Array(productosDeTienda.prefix(3))
+        Array(productosDeTienda.prefix(6))
     }
 
     @State private var pestañaSeleccionada = "Inicio"
@@ -37,6 +37,11 @@ struct DashboardView: View {
             barraInferior
         }
         .background(.white)
+        .onAppear {
+            print("TIENDA: \(tienda.idServidor ?? "SIN ID")")
+            print("TOTALES: \(productos.count)")
+            print("DE ESTA TIENDA: \(productosDeTienda.count)")
+        }
         .fullScreenCover(isPresented: $mostrarCategorias) {
             NavigationStack {
                 CategoriasView(tienda: tienda)
@@ -49,7 +54,7 @@ struct DashboardView: View {
         }
         .fullScreenCover(isPresented: $mostrarPersonalizar) {
             PersonalizarTiendaView(
-                tienda: tienda,
+                tienda: tienda, 
                 onCerrarSesion: onCerrarSesion
             )
         }

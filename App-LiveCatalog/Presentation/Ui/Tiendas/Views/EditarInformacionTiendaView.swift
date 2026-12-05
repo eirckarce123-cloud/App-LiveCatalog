@@ -5,7 +5,7 @@
 //  Created by Alumno on 21/11/26.
 //
 
-
+import SwiftData
 import SwiftUI
 
 struct EditarInformacionTiendaView: View {
@@ -13,6 +13,10 @@ struct EditarInformacionTiendaView: View {
     let tienda: Tienda
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.modelContext) private var modelContext
+    @AppStorage("tokenUsuario") private var tokenUsuario = ""
+    @State private var guardando = false
+    @State private var mensajeError = ""
 
     @State private var nombreTienda: String
     @State private var descripcion: String
@@ -99,8 +103,8 @@ struct EditarInformacionTiendaView: View {
                     }
                 }
 
-                Button {
-                    // Aquí conectaremos el guardado
+                                Button {
+                    Task { await guardarCambios() }     // aquí SOLO la acción
                 } label: {
                     Text("Guardar cambios")
                         .fontWeight(.semibold)
@@ -109,11 +113,55 @@ struct EditarInformacionTiendaView: View {
                         .padding()
                         .background(Color(hex: tienda.colorPrincipalHex))
                         .clipShape(RoundedRectangle(cornerRadius: 14))
-                }
-            }
+                }                                        // ← termina el Button
+
+                Text(mensajeError)                       // ← va AQUÍ
+                    .font(.caption)
+                    .foregroundStyle(.red)
+            }                                            // cierra el VStack
             .padding(20)
         }
         .background(Color(hex: "#FAFAFA"))
         .toolbar(.hidden, for: .navigationBar)
+    }
+    @MainActor
+    private func guardarCambios() async {
+        let nombre = nombreTienda.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        guard !guardando, !nombre.isEmpty,
+              let id = tienda.idServidor, !tokenUsuario.isEmpty else {
+            mensajeError = "Revisa el nombre de la tienda y tu sesión."
+            return
+        }
+
+        guardando = true
+        defer { guardando = false }
+
+        // El PUT reemplaza todo: también enviamos el diseño actual
+        let payload = TiendaPayload(
+            nombreTienda: nombre,
+            descripcion: descripcion,
+            whatsapp: whatsapp,
+            paletaSeleccionada: tienda.paletaSeleccionada,
+            colorPrincipalHex: tienda.colorPrincipalHex,
+            estiloBoton: tienda.estiloBoton
+        )
+
+        do {
+            _ = try await APIService.actualizarTienda(
+                id: id,
+                payload: payload,
+                token: tokenUsuario
+            )
+
+            tienda.nombreTienda = nombre
+            tienda.descripcion = descripcion
+            tienda.whatsapp = whatsapp
+            try modelContext.save()
+
+            dismiss()
+        } catch {
+            mensajeError = "No se pudo guardar: \(error.localizedDescription)"
+        }
     }
 }

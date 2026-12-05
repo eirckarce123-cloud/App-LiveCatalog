@@ -66,6 +66,7 @@ struct MisProductosView: View {
             botonAgregar
         }
         .background(.white)
+        
         .fullScreenCover(item: $productoAEditar) { producto in
             EditarProductoView(tienda: tienda, producto: producto)
         }
