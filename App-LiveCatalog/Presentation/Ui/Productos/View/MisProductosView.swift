@@ -6,59 +6,78 @@ struct MisProductosView: View {
 
     let tienda: Tienda
 
-    // Obtenemos todas las categorías guardadas
     @Query(sort: \Categoria.nombre)
     private var todasLasCategorias: [Categoria]
 
-    // Filtramos las categorías de esta tienda
     private var categoriasDeTienda: [Categoria] {
-        todasLasCategorias.filter { $0.tienda === tienda }
+        todasLasCategorias.filter {
+            guard let tiendaCategoria = $0.tienda else {
+                return false
+            }
+
+            return tiendaCategoria.idServidor == tienda.idServidor
+        }
     }
 
-    // Acciones que conectaremos más adelante
     var onAdministrarCategorias: () -> Void = {}
     var onAgregarProducto: () -> Void = {}
 
     @State private var categoriaSeleccionada = "Todos"
-    
 
     private var colorPrincipal: Color {
         Color(hex: tienda.colorPrincipalHex)
     }
 
     var body: some View {
-
         VStack(spacing: 0) {
-
             ScrollView {
-
                 VStack(alignment: .leading, spacing: 22) {
-
-                    // Encabezado
                     encabezado
-
-                    // Contenedor de categorías
                     contenedorCategorias
-
-                    // Cuadrícula de productos
                     productos
                 }
                 .padding(20)
             }
             .background(Color(hex: "#FAFAFC"))
 
-            // Botón inferior
             botonAgregar
         }
         .background(.white)
+        .onAppear {
+            diagnosticarCategorias()
+        }
+    }
+
+    // MARK: - Diagnóstico
+
+    private func diagnosticarCategorias() {
+        print("========== DIAGNÓSTICO ==========")
+
+        print("TIENDA DASHBOARD: \(tienda.nombreTienda)")
+        print("ID TIENDA: \(tienda.idServidor ?? "SIN ID")")
+
+        print("TOTAL CATEGORÍAS EN SWIFTDATA: \(todasLasCategorias.count)")
+
+        for categoria in todasLasCategorias {
+            print("CATEGORÍA: \(categoria.nombre)")
+
+            print(
+                "TIENDA ASOCIADA: \(categoria.tienda?.nombreTienda ?? "SIN TIENDA")"
+            )
+
+            print(
+                "ID ASOCIADO: \(categoria.tienda?.idServidor ?? "SIN ID")"
+            )
+        }
+
+        print("CATEGORÍAS FILTRADAS: \(categoriasDeTienda.count)")
+        print("=================================")
     }
 
     // MARK: - Encabezado
 
     private var encabezado: some View {
-
         HStack {
-
             Text("Mis productos")
                 .font(.title2)
                 .fontWeight(.bold)
@@ -66,7 +85,6 @@ struct MisProductosView: View {
             Spacer()
 
             Button(action: onAdministrarCategorias) {
-
                 Image(systemName: "tag")
                     .font(.system(size: 18, weight: .semibold))
                     .foregroundStyle(colorPrincipal)
@@ -86,11 +104,8 @@ struct MisProductosView: View {
     // MARK: - Categorías
 
     private var contenedorCategorias: some View {
-
         VStack(alignment: .leading, spacing: 14) {
-
             HStack {
-
                 Text("Categorías")
                     .font(.headline)
                     .fontWeight(.semibold)
@@ -98,11 +113,8 @@ struct MisProductosView: View {
                 Spacer()
 
                 Button(action: onAdministrarCategorias) {
-
                     HStack(spacing: 4) {
-
                         Image(systemName: "plus")
-
                         Text("Nueva")
                     }
                     .font(.subheadline)
@@ -112,9 +124,7 @@ struct MisProductosView: View {
             }
 
             ScrollView(.horizontal, showsIndicators: false) {
-
                 HStack(spacing: 10) {
-
                     categoriaChip("Todos")
 
                     ForEach(categoriasDeTienda) { categoria in
@@ -124,7 +134,6 @@ struct MisProductosView: View {
             }
 
             if categoriasDeTienda.isEmpty {
-
                 Text("Todavía no tienes categorías creadas.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -143,15 +152,11 @@ struct MisProductosView: View {
     // MARK: - Chip de categoría
 
     private func categoriaChip(_ nombre: String) -> some View {
-
         let seleccionado = categoriaSeleccionada == nombre
 
         return Button {
-
             categoriaSeleccionada = nombre
-
         } label: {
-
             Text(nombre)
                 .font(.subheadline)
                 .fontWeight(.medium)
@@ -170,7 +175,6 @@ struct MisProductosView: View {
     // MARK: - Productos
 
     private var productos: some View {
-
         LazyVGrid(
             columns: [
                 GridItem(.flexible()),
@@ -178,9 +182,7 @@ struct MisProductosView: View {
             ],
             spacing: 16
         ) {
-
             ForEach(0..<4, id: \.self) { _ in
-
                 ProductoSkeletonView()
             }
         }
@@ -189,7 +191,6 @@ struct MisProductosView: View {
     // MARK: - Botón agregar
 
     private var botonAgregar: some View {
-
         PrimaryButton(
             title: "+ Agregar producto",
             color: colorPrincipal
@@ -205,9 +206,7 @@ struct MisProductosView: View {
 private struct ProductoSkeletonView: View {
 
     var body: some View {
-
         VStack(alignment: .leading, spacing: 10) {
-
             RoundedRectangle(cornerRadius: 6)
                 .fill(Color.gray.opacity(0.15))
                 .frame(height: 125)
@@ -230,8 +229,8 @@ private struct ProductoSkeletonView: View {
         )
     }
 }
-#Preview {
 
+#Preview {
     let tienda = Tienda(
         nombreTienda: "Urban Style",
         descripcion: "Moda urbana para todos",
@@ -240,7 +239,7 @@ private struct ProductoSkeletonView: View {
 
     MisProductosView(tienda: tienda)
         .modelContainer(
-            for: [Tienda.self, Producto.self, Categoria.self  ],
+            for: [Tienda.self, Producto.self, Categoria.self],
             inMemory: true
         )
 }

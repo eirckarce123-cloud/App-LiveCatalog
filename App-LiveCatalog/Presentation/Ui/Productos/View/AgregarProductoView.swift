@@ -24,6 +24,12 @@ struct AgregarProductoView: View {
     @State private var stock = "0"
 
     @State private var mostrarAviso = false
+    
+    @Environment(\.modelContext) private var modelContext
+    @AppStorage("tokenUsuario") private var tokenUsuario = ""
+    
+    @State private var  guardando = false
+    @State private var mensajeAviso = ""
 
     private let colorPrincipal = Color(hex: "#5856D6")
    
@@ -79,7 +85,7 @@ struct AgregarProductoView: View {
         .alert("Agregar producto", isPresented: $mostrarAviso) {
             Button("Entendido", role: .cancel) { }
         } message: {
-            Text("El guardado del producto se implementará más adelante.")
+            Text(mensajeAviso)
         }
     }
 
@@ -241,6 +247,83 @@ struct AgregarProductoView: View {
             }
         }
     }
+    
+    // MARK: - Guardar producto
+
+    private func guardarProducto() {
+        let nombreLimpio = nombre.trimmingCharacters(
+            in: .whitespacesAndNewlines
+        )
+
+        guard !nombreLimpio.isEmpty,
+              let precioNumerico = Double(
+                precio.replacingOccurrences(of: ",", with: ".")
+              ),
+              precioNumerico > 0,
+              let stockNumerico = Int(stock),
+              stockNumerico >= 0,
+              let categoria = categoriaSeleccionada else {
+
+            mensajeAviso = "Completa correctamente los campos y selecciona una categoría."
+            mostrarAviso = true
+            return
+        }
+
+        guard !tokenUsuario.isEmpty,
+              let tiendaId = tienda.idServidor,
+              !tiendaId.isEmpty else {
+
+            mensajeAviso = "No se encontró la sesión o el identificador de la tienda."
+            mostrarAviso = true
+            return
+        }
+
+        guardando = true
+
+        Task {
+            do {
+                let payload = ProductoPayload(
+                    tipo: "producto",
+                    tiendaId: tiendaId,
+                    nombre: nombreLimpio,
+                    precio: precioNumerico,
+                    stock: stockNumerico,
+                    descripcion: descripcion,
+                    categoria: categoria.nombre,
+                    nombreImagen: ""
+                )
+
+                let respuesta = try await APIService.crearProducto(
+                    payload: payload,
+                    token: tokenUsuario
+                )
+
+                let nuevoProducto = Producto(
+                    idServidor: respuesta.id,
+                    nombre: nombreLimpio,
+                    precio: precioNumerico,
+                    stock: stockNumerico,
+                    descripcion: descripcion,
+                    nombreImagen: "",
+                    tienda: tienda,
+                    categoria: categoria
+                )
+
+                modelContext.insert(nuevoProducto)
+                try modelContext.save()
+
+                mensajeAviso = "¡Producto guardado correctamente!"
+                mostrarAviso = true
+
+            } catch {
+                mensajeAviso = "No se pudo guardar el producto: \(error.localizedDescription)"
+                mostrarAviso = true
+            }
+
+            guardando = false
+        }
+    }
+    
     // MARK: - Botón guardar
 
     private var botonGuardar: some View {
@@ -248,8 +331,9 @@ struct AgregarProductoView: View {
             title: "Guardar producto",
             color: colorPrincipal
         ) {
-            mostrarAviso = true
+            guardarProducto()
         }
+        .disabled(guardando)
         .padding(.horizontal, 20)
         .padding(.vertical, 12)
         .background(.white)

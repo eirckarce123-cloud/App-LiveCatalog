@@ -282,5 +282,183 @@ struct APIService {
             from: respuestaDatos
         )
     }
+    
+    
+    // MARK: - PRODUCTOS
+
+    // CREAR PRODUCTO
+    static func crearProducto(
+        payload: ProductoPayload,
+        token: String
+    ) async throws -> ProductoDTO {
+
+        let url = URL(
+            string: "https://evolucionistadev.com/api/data"
+        )!
+
+        var solicitud = crearSolicitud(
+            url: url,
+            metodo: "POST",
+            token: token
+        )
+
+        solicitud.httpBody = try JSONEncoder().encode(payload)
+
+        let (datos, respuesta) =
+            try await URLSession.shared.data(for: solicitud)
+
+        guard let http = respuesta as? HTTPURLResponse else {
+            throw URLError(.badServerResponse)
+        }
+
+        guard http.statusCode == 201 else {
+            let mensaje = String(
+                data: datos,
+                encoding: .utf8
+            ) ?? "Error desconocido"
+
+            throw NSError(
+                domain: "APIService",
+                code: http.statusCode,
+                userInfo: [
+                    NSLocalizedDescriptionKey:
+                        "Error \(http.statusCode): \(mensaje)"
+                ]
+            )
+        }
+
+        return try JSONDecoder().decode(
+            ProductoDTO.self,
+            from: datos
+        )
+    }
+
+    // LISTAR PRODUCTOS
+    static func obtenerProductos(
+        token: String
+    ) async throws -> [ProductoDTO] {
+
+        let url = URL(
+            string: "https://evolucionistadev.com/api/data"
+        )!
+
+        let solicitud = crearSolicitud(
+            url: url,
+            metodo: "GET",
+            token: token
+        )
+
+        let (datos, respuesta) =
+            try await URLSession.shared.data(for: solicitud)
+
+        guard let http = respuesta as? HTTPURLResponse else {
+            throw URLError(.badServerResponse)
+        }
+
+        guard http.statusCode == 200 else {
+            let mensaje = String(
+                data: datos,
+                encoding: .utf8
+            ) ?? "Error desconocido"
+
+            throw NSError(
+                domain: "APIService",
+                code: http.statusCode,
+                userInfo: [
+                    NSLocalizedDescriptionKey:
+                        "Error \(http.statusCode): \(mensaje)"
+                ]
+            )
+        }
+
+        return try JSONDecoder().decode(
+            [ProductoDTO].self,
+            from: datos
+        )
+    }
+
+    // ACTUALIZAR PRODUCTO
+    static func actualizarProducto(
+        id: String,
+        payload: ProductoPayload,
+        token: String
+    ) async throws -> ProductoDTO {
+
+        let url = URL(
+            string: "https://evolucionistadev.com/api/data/\(id)"
+        )!
+
+        var solicitud = crearSolicitud(
+            url: url,
+            metodo: "PUT",
+            token: token
+        )
+
+        solicitud.httpBody = try JSONEncoder().encode(payload)
+
+        let (datos, respuesta) =
+            try await URLSession.shared.data(for: solicitud)
+
+        guard let http = respuesta as? HTTPURLResponse else {
+            throw URLError(.badServerResponse)
+        }
+
+        guard http.statusCode == 200 else {
+            let mensaje = String(
+                data: datos,
+                encoding: .utf8
+            ) ?? "Error desconocido"
+
+            throw NSError(
+                domain: "APIService",
+                code: http.statusCode,
+                userInfo: [
+                    NSLocalizedDescriptionKey:
+                        "Error \(http.statusCode): \(mensaje)"
+                ]
+            )
+        }
+
+        return try JSONDecoder().decode(
+            ProductoDTO.self,
+            from: datos
+        )
+    }
+
+    // ELIMINAR PRODUCTO
+    static func eliminarProducto(
+        id: String,
+        token: String
+    ) async throws {
+
+        let url = URL(
+            string: "https://evolucionistadev.com/api/data/\(id)"
+        )!
+
+        let solicitud = crearSolicitud(
+            url: url,
+            metodo: "DELETE",
+            token: token
+        )
+
+        let (_, respuesta) =
+            try await URLSession.shared.data(for: solicitud)
+
+        guard let http = respuesta as? HTTPURLResponse else {
+            throw URLError(.badServerResponse)
+        }
+
+        guard http.statusCode == 204 else {
+            throw NSError(
+                domain: "APIService",
+                code: http.statusCode,
+                userInfo: [
+                    NSLocalizedDescriptionKey:
+                        "No se pudo eliminar el producto. Código: \(http.statusCode)"
+                ]
+            )
+        }
+    }
+
 }
 
