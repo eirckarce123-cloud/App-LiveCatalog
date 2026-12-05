@@ -20,9 +20,11 @@ struct CompartirCatalogoView: View {
     @State private var enlaceCopiado = false
     @State private var mostrarVistaCliente = false
 
-    // Enlace temporal para las pruebas
-    private let enlaceCatalogo = "https://livecatalog.app/urbanstyle"
-
+    // Enlace público de esta tienda
+    private var enlaceCatalogo: String {
+        "https://eirckarce123-cloud.github.io/catalogo/?tienda=\(tienda.idServidor ?? "")"
+    }
+    
     private let colorPrincipal = Color(
         red: 87 / 255,
         green: 64 / 255,
